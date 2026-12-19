@@ -10,12 +10,14 @@ import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
+import 'package:PiliPlus/pages/setting/parental_control/lock_overlay.dart';
 import 'package:PiliPlus/router/app_pages.dart';
 import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/services/download/download_folder_service.dart';
 import 'package:PiliPlus/services/download/download_library_service.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/services/logger.dart';
+import 'package:PiliPlus/services/parental_control_service.dart';
 import 'package:PiliPlus/services/route_stack_observer.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
@@ -105,6 +107,7 @@ void main() async {
     if (kDebugMode) debugPrint('GStorage init error: $e');
     DeviceUtils.exitApp();
   }
+  ParentalControlService.instance.init();
   ScaledWidgetsFlutterBinding.instance.scaleFactor = Pref.uiScale;
   await Future.wait([
     _initDownPath(),
@@ -250,6 +253,9 @@ KeyEventResult onAppKeyEvent(KeyEvent event) {
 }
 
 void onAppBack() {
+  if (ParentalControlService.instance.isOverlayVisible) {
+    return;
+  }
   if (SmartDialog.checkExist()) {
     SmartDialog.dismiss();
     return;
@@ -379,9 +385,11 @@ class MyApp extends StatelessWidget {
         child: child!,
       );
     }
-    return BackDetector(
-      onBack: onAppBack,
-      child: child,
+    return ParentalLockOverlay(
+      child: BackDetector(
+        onBack: onAppBack,
+        child: child,
+      ),
     );
   }
 

@@ -28,6 +28,7 @@ import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/action_item.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/page.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/season.dart';
+import 'package:PiliPlus/services/parental_control_service.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/bili_colors.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
@@ -99,11 +100,12 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
   Widget build(BuildContext context) {
     final isPortrait = widget.isPortrait;
     final isHorizontal = !isPortrait && widget.isHorizontal;
+    final showActionBar = Pref.showVideoActionBar;
     return SliverPadding(
       padding: const .only(
         left: Style.safeSpace,
         right: Style.safeSpace,
-        top: 10,
+        top: Style.safeSpace,
       ),
       sliver: Obx(
         () {
@@ -177,7 +179,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                           ),
                   ),
                   // 点赞收藏转发 布局样式2
-                  if (!isHorizontal) ...[
+                  if (!isHorizontal && showActionBar) ...[
                     const SizedBox(height: 8),
                     actionGrid(
                       context,
@@ -192,6 +194,10 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                           !videoDetailCtr
                               .plPlayerController
                               .horizontalSeasonPanel)) ...[
+                    if (!isHorizontal &&
+                        !showActionBar &&
+                        (videoDetail.hasSeason || videoDetail.hasParts))
+                      const SizedBox(height: 4),
                     if (videoDetail.hasSeason)
                       NoTranslucentArea(
                         child: SeasonPanel(
@@ -300,15 +306,16 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
         style: const TextStyle(height: 1.4),
       ),
     ],
-    NoTranslucentArea(
-      child: Obx(() {
-        final videoTags = introController.videoTags.value;
-        if (videoTags == null || videoTags.isEmpty) {
-          return const SizedBox.shrink();
-        }
-        return _buildTags(videoTags);
-      }),
-    ),
+    if (!ParentalControlService.instance.curatedLockNav.value)
+      NoTranslucentArea(
+        child: Obx(() {
+          final videoTags = introController.videoTags.value;
+          if (videoTags == null || videoTags.isEmpty) {
+            return const SizedBox.shrink();
+          }
+          return _buildTags(videoTags);
+        }),
+      ),
   ];
 
   WidgetSpan _labelWidget(String text, Color bgColor, Color textColor) {
@@ -580,6 +587,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
   );
 
   TextSpan buildDesc(List<DescV2> descV2) {
+    final lockNav = ParentalControlService.instance.curatedLockNav.value;
     // type
     // 1 普通文本
     // 2 @用户
@@ -593,6 +601,10 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
               final matchStr = match[0]!;
               final matchStrLowerCase = matchStr.toLowerCase();
               if (matchStrLowerCase.startsWith('http')) {
+                if (lockNav) {
+                  spanChildren.add(TextSpan(text: matchStr));
+                  return '';
+                }
                 spanChildren.add(
                   TextSpan(
                     text: matchStr,
@@ -652,6 +664,10 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                   ),
                 );
               } else if (matchStrLowerCase.startsWith('av')) {
+                if (lockNav) {
+                  spanChildren.add(TextSpan(text: matchStr));
+                  return '';
+                }
                 try {
                   int aid = int.parse(matchStr.substring(2));
                   IdUtils.av2bv(aid);
@@ -667,6 +683,10 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                   spanChildren.add(TextSpan(text: matchStr));
                 }
               } else if (matchStrLowerCase.startsWith('bv')) {
+                if (lockNav) {
+                  spanChildren.add(TextSpan(text: matchStr));
+                  return '';
+                }
                 try {
                   IdUtils.bv2av(matchStr);
                   spanChildren.add(
@@ -709,6 +729,9 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           );
           return TextSpan(children: spanChildren);
         case 2:
+          if (lockNav) {
+            return TextSpan(text: '@${currentDesc.rawText}');
+          }
           final Color colorSchemePrimary = colorScheme.primary;
           return TextSpan(
             text: '@${currentDesc.rawText}',
@@ -752,6 +775,9 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
               alignment: .centerLeft,
               child: _buildAvatar(
                 () {
+                  if (ParentalControlService.instance.curatedLockNav.value) {
+                    return;
+                  }
                   if (mid != null) {
                     feedBack();
                     if (!isPortrait && introController.horizontalMemberPage) {
@@ -766,9 +792,10 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
               ),
             ),
           ),
-          followButton(context),
+          if (!ParentalControlService.instance.curatedLockNav.value)
+            followButton(context),
         ],
-        if (isHorizontal) ...[
+        if (isHorizontal && Pref.showVideoActionBar) ...[
           const SizedBox(width: 10),
           Expanded(
             child: actionGrid(
@@ -794,6 +821,9 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
     return GestureDetector(
       behavior: .opaque,
       onTap: () {
+        if (ParentalControlService.instance.curatedLockNav.value) {
+          return;
+        }
         if (item.mid == ownerMid &&
             !isPortrait &&
             introController.horizontalMemberPage) {

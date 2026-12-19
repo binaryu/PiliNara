@@ -6,6 +6,7 @@ import 'package:PiliPlus/http/search.dart';
 import 'package:PiliPlus/models/search/suggest.dart';
 import 'package:PiliPlus/models_new/search/search_rcmd/data.dart';
 import 'package:PiliPlus/models_new/search/search_trending/data.dart';
+import 'package:PiliPlus/services/parental_control_service.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
@@ -56,7 +57,8 @@ class BaseSearchController extends GetxController {
     GStorage.historyWord.get('cacheList') ?? const <String>[],
   ).obs;
 
-  late final Rx<LoadingState<SearchTrendingData>> trendingState;
+  final Rx<LoadingState<SearchTrendingData>> trendingState =
+      LoadingState<SearchTrendingData>.loading().obs;
 
   final recordSearchHistory = Pref.recordSearchHistory.obs;
   final searchSuggestion = Pref.searchSuggestion;
@@ -67,8 +69,8 @@ class BaseSearchController extends GetxController {
   void onInit() {
     super.onInit();
 
-    if (enableTrending) {
-      trendingState = LoadingState<SearchTrendingData>.loading().obs;
+    if (enableTrending &&
+        !ParentalControlService.instance.hideSearchTrending.value) {
       queryTrendingList();
     }
   }
@@ -104,12 +106,16 @@ class SSearchController extends GetxController
   late final RxList<SearchSuggestItem> searchSuggestList;
 
   // trending
-  bool get enableTrending => _baseCtr.enableTrending;
+  late final bool enableTrending =
+      _baseCtr.enableTrending &&
+      !ParentalControlService.instance.hideSearchTrending.value;
   Rx<LoadingState<SearchTrendingData>> get trendingState =>
       _baseCtr.trendingState;
 
   // rcmd
-  bool get enableSearchRcmd => _baseCtr.enableSearchRcmd;
+  late final bool enableSearchRcmd =
+      _baseCtr.enableSearchRcmd &&
+      !ParentalControlService.instance.hideSearchTrending.value;
   late final Rx<LoadingState<SearchRcmdData>> recommendData;
 
   Future<void> Function() get queryTrendingList => _baseCtr.queryTrendingList;

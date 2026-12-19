@@ -5,6 +5,7 @@ import 'package:PiliPlus/models/common/dm_chart_source.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/pages/danmaku_merge_setting.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
+import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -17,12 +18,21 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart' hide RefreshIndicator;
 
 List<SettingsModel> get dmSettings => [
-  const SwitchModel(
+  SwitchModel(
     title: '弹幕开关',
-    subtitle: '是否展示弹幕',
-    leading: Icon(CustomIcons.dm_settings),
+    subtitle: '关闭后视频页彻底不显示弹幕及相关按钮',
+    leading: const Icon(CustomIcons.dm_settings),
     setKey: SettingBoxKey.enableShowDanmaku,
     defaultVal: true,
+    onChanged: (value) {
+      final ctr = PlPlayerController.instance;
+      if (ctr != null) {
+        ctr.enableShowDanmaku.value = value;
+        if (!value) {
+          ctr.danmakuController?.clear();
+        }
+      }
+    },
   ),
   const SwitchModel(
     title: '智能防挡',

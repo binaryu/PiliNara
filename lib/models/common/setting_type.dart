@@ -10,6 +10,7 @@ import 'package:PiliPlus/pages/setting/models/style_settings.dart';
 import 'package:PiliPlus/pages/setting/models/video_settings.dart';
 
 enum SettingType {
+  parentalControl('家长控制'),
   privacySetting('隐私设置'),
   recommendSetting('推荐流设置'),
   dynamicsSetting('动态流设置'),
@@ -36,6 +37,6 @@ enum SettingType {
     .replySetting => replySettings,
     .styleSetting => styleSettings,
     .extraSetting => extraSettings,
-    .webdavSetting || .about => throw UnimplementedError(),
+    .parentalControl || .webdavSetting || .about => throw UnimplementedError(),
   };
 }

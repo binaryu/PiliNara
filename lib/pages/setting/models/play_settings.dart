@@ -11,6 +11,7 @@ import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/pages/fullscreen_sc.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
+import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/bottom_progress_behavior.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
@@ -212,6 +213,13 @@ List<SettingsModel> get playSettings => [
     defaultVal: true,
   ),
   const SwitchModel(
+    title: '视频页显示操作按钮',
+    subtitle: '点赞、点踩、投币、收藏、缓存、再看、分享等（关闭后可在此还原）',
+    leading: Icon(Icons.thumb_up_off_alt_outlined),
+    setKey: SettingBoxKey.showVideoActionBar,
+    defaultVal: true,
+  ),
+  const SwitchModel(
     title: '默认展开视频简介',
     leading: Icon(Icons.expand_more),
     setKey: SettingBoxKey.alwaysExpandIntroPanel,
@@ -267,7 +275,7 @@ List<SettingsModel> get playSettings => [
     setKey: SettingBoxKey.reverseFromFirst,
     defaultVal: true,
   ),
-  if (PlatformUtils.isMobile)
+  if (PlatformUtils.isMobile) ...[
     NormalModel(
       title: '播放器音量',
       leading: const Icon(Icons.volume_up),
@@ -275,7 +283,66 @@ List<SettingsModel> get playSettings => [
           '当前:「${Pref.playerVolume.toStringAsFixed(0)}%」\n'
           '在系统音量基础上增益；开启应用内音量后不生效',
       onTap: showPlayerVolumeDialog,
-    )
+    ),
+    WidgetModel(
+      searchTitle: '默认音量',
+      searchSubtitle: '进入视频时自动设置为指定音量，之后仍可自由调节',
+      child: StatefulBuilder(
+        builder: (context, setState) => SetSwitchItem(
+          title: '默认音量',
+          subtitle:
+              '当前:「${(Pref.defaultVolume * 100).round()}%」\n'
+              '进入视频时自动设为该音量，之后仍可自由调节（点击修改）',
+          leading: const Icon(Icons.volume_down_outlined),
+          setKey: SettingBoxKey.enableDefaultVolume,
+          defaultVal: false,
+          isSplit: true,
+          onTap: (ctx) => _showPercentVolumeDialog(
+            ctx,
+            title: '默认音量',
+            key: SettingBoxKey.defaultVolume,
+            initialVolume: Pref.defaultVolume,
+            onSaved: () => setState(() {}),
+          ),
+        ),
+      ),
+    ),
+    WidgetModel(
+      searchTitle: '强制音量',
+      searchSubtitle: '播放视频期间锁定为指定音量，拦截滑动手势和音量键',
+      child: StatefulBuilder(
+        builder: (context, setState) => SetSwitchItem(
+          title: '强制音量',
+          subtitle:
+              '当前:「${(Pref.forceVolume * 100).round()}%」\n'
+              '播放视频期间锁定音量，拦截滑动与物理音量键，优先于默认音量（点击修改）',
+          leading: const Icon(Icons.lock_outline),
+          setKey: SettingBoxKey.enableForceVolume,
+          defaultVal: false,
+          isSplit: true,
+          onChanged: (value) {
+            if (value) {
+              PlPlayerController.instance?.enforceForceVolumeIfNeeded();
+            } else {
+              PlPlayerController.instance?.clearForceVolumeLock();
+            }
+          },
+          onTap: (ctx) => _showPercentVolumeDialog(
+            ctx,
+            title: '强制音量',
+            key: SettingBoxKey.forceVolume,
+            initialVolume: Pref.forceVolume,
+            onSaved: () {
+              setState(() {});
+              if (Pref.enableForceVolume) {
+                PlPlayerController.instance?.enforceForceVolumeIfNeeded();
+              }
+            },
+          ),
+        ),
+      ),
+    ),
+  ]
   else
     NormalModel(
       title: '最高音量',
@@ -607,6 +674,92 @@ Future<void> _showAngleDegreesDialog(
   if (res != null) {
     await GStorage.setting.put(SettingBoxKey.angleDegrees, res.toInt());
     setState();
+  }
+}
+
+Future<void> _showPercentVolumeDialog(
+  BuildContext context, {
+  required String title,
+  required String key,
+  required double initialVolume,
+  required VoidCallback onSaved,
+}) async {
+  final res = await showDialog<int>(
+    context: context,
+    builder: (context) => _VolumePercentDialog(
+      title: title,
+      initialPercent: (initialVolume * 100).round().clamp(0, 100),
+    ),
+  );
+  if (res != null) {
+    await GStorage.setting.put(key, (res / 100).toPrecision(2));
+    onSaved();
+  }
+}
+
+class _VolumePercentDialog extends StatefulWidget {
+  const _VolumePercentDialog({
+    required this.title,
+    required this.initialPercent,
+  });
+
+  final String title;
+  final int initialPercent;
+
+  @override
+  State<_VolumePercentDialog> createState() => _VolumePercentDialogState();
+}
+
+class _VolumePercentDialogState extends State<_VolumePercentDialog> {
+  late int _percent;
+
+  @override
+  void initState() {
+    super.initState();
+    _percent = widget.initialPercent;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: Text(widget.title),
+      contentPadding: const .only(top: 16, left: 12, right: 12, bottom: 8),
+      content: Column(
+        mainAxisSize: .min,
+        children: [
+          Text(
+            '$_percent%',
+            style: theme.textTheme.headlineSmall?.copyWith(
+              color: theme.colorScheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Slider(
+            value: _percent.toDouble(),
+            min: 0,
+            max: 100,
+            divisions: 100,
+            label: '$_percent%',
+            onChanged: (value) => setState(() => _percent = value.round()),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: Navigator.of(context).pop,
+          child: Text(
+            '取消',
+            style: TextStyle(color: theme.colorScheme.outline),
+          ),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(_percent),
+          child: const Text('确定'),
+        ),
+      ],
+    );
   }
 }
 

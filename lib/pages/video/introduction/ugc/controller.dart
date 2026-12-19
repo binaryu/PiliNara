@@ -25,6 +25,7 @@ import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/dynamics_repost/view.dart';
 import 'package:PiliPlus/pages/video/related/controller.dart';
 import 'package:PiliPlus/pages/video/reply/controller.dart';
+import 'package:PiliPlus/services/parental_control_service.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/services/service_locator.dart';
@@ -734,7 +735,8 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
           return true;
         }
         if (playRepeat == PlayRepeat.autoPlayRelated &&
-            videoDetailCtr.plPlayerController.showRelatedVideo) {
+            videoDetailCtr.plPlayerController.showRelatedVideo &&
+            !ParentalControlService.instance.shouldDisableAutoPlayRelated) {
           return playRelated();
         }
         return false;
@@ -764,7 +766,8 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
         if (playRepeat == PlayRepeat.listCycle) {
           nextIndex = 0;
         } else if (playRepeat == PlayRepeat.autoPlayRelated &&
-            videoDetailCtr.plPlayerController.showRelatedVideo) {
+            videoDetailCtr.plPlayerController.showRelatedVideo &&
+            !ParentalControlService.instance.shouldDisableAutoPlayRelated) {
           return playRelated();
         } else {
           return false;

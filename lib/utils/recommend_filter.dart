@@ -1,4 +1,5 @@
 import 'package:PiliPlus/models/model_video.dart';
+import 'package:PiliPlus/services/parental_control_service.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 
@@ -68,6 +69,9 @@ abstract final class RecommendFilter {
 
   /// related/[filterWithExempt]
   static bool filterAll(BaseVideoItemModel videoItem) {
+    if (ParentalControlService.instance.isBvidBlocked(videoItem.bvid)) {
+      return true;
+    }
     final mid = videoItem.owner.mid;
     if (filterUser(mid)) {
       return true;

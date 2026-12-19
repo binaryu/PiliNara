@@ -14,6 +14,7 @@ import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/pages/mine/view.dart';
 import 'package:PiliPlus/services/account_service.dart';
+import 'package:PiliPlus/services/parental_control_service.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
@@ -230,13 +231,24 @@ class MainController extends GetxController
   void setNavBarConfig() {
     List<int>? navBarSort =
         (GStorage.setting.get(SettingBoxKey.navBarSort) as List?)?.fromCast();
-    late final List<NavigationBarType> navigationBars;
+    List<NavigationBarType> navigationBars;
     if (navBarSort == null || navBarSort.isEmpty) {
-      navigationBars = NavigationBarType.values;
+      navigationBars = List<NavigationBarType>.of(NavigationBarType.values);
     } else {
       navigationBars = navBarSort
           .map(NavigationBarType.values.elementAt)
           .toList();
+    }
+    if (ParentalControlService.instance.hideNonKidTabs.value) {
+      navigationBars = navigationBars
+          .where((e) => e != NavigationBarType.dynamics)
+          .toList();
+      if (!navigationBars.contains(NavigationBarType.home)) {
+        navigationBars.insert(0, NavigationBarType.home);
+      }
+      if (!navigationBars.contains(NavigationBarType.mine)) {
+        navigationBars.add(NavigationBarType.mine);
+      }
     }
     this.navigationBars = navigationBars;
     final defPage = Pref.defaultHomePage;
@@ -244,7 +256,9 @@ class MainController extends GetxController
   }
 
   void checkDefaultSearch([bool shouldCheck = false]) {
-    if (hasHome && homeController.enableSearchWord) {
+    if (hasHome &&
+        homeController.enableSearchWord &&
+        !ParentalControlService.instance.hideSearchTrending.value) {
       if (shouldCheck &&
           navigationBars[selectedIndex.value] != NavigationBarType.home) {
         return;

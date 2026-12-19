@@ -18,6 +18,7 @@ import 'package:PiliPlus/pages/mine/widgets/fav_item.dart';
 import 'package:PiliPlus/pages/mine/widgets/history_item.dart';
 import 'package:PiliPlus/pages/mine/widgets/later_item.dart';
 import 'package:PiliPlus/pages/mine/widgets/sub_item.dart';
+import 'package:PiliPlus/services/parental_control_service.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -159,34 +160,38 @@ class _MediaPageState extends CommonPageState<MinePage>
               child: BackButton(),
             )
           : const SizedBox.shrink(),
-      right: Row(
-        spacing: 5,
-        mainAxisSize: .min,
-        children: [
-          if (!_mainController.hasHome) ...[
-            IconButton(
-              iconSize: iconSize,
-              padding: padding,
-              style: style,
-              tooltip: '搜索',
-              onPressed: () => Get.toNamed('/search'),
-              icon: const Icon(Icons.search),
-            ),
-            msgBadge(_mainController),
-          ],
-          if (GStorage.reply != null)
-            IconButton(
-              iconSize: iconSize,
-              padding: padding,
-              style: style,
-              tooltip: '评论记录',
-              onPressed: () => Get.toNamed('/myReply'),
-              icon: const Icon(Icons.message_outlined),
-            ),
-          Obx(
-            () {
-              final anonymity = MineController.anonymity.value;
-              return IconButton(
+      right: Obx(() {
+        final parental = ParentalControlService.instance;
+        final hideSearch = parental.hideSearch.value;
+        final hideNonKid = parental.hideNonKidTabs.value;
+        final anonymity = MineController.anonymity.value;
+        return Row(
+          spacing: 5,
+          mainAxisSize: .min,
+          children: [
+            if (!_mainController.hasHome) ...[
+              if (!hideSearch)
+                IconButton(
+                  iconSize: iconSize,
+                  padding: padding,
+                  style: style,
+                  tooltip: '搜索',
+                  onPressed: () => Get.toNamed('/search'),
+                  icon: const Icon(Icons.search),
+                ),
+              if (!hideNonKid) msgBadge(_mainController),
+            ],
+            if (!hideNonKid && GStorage.reply != null)
+              IconButton(
+                iconSize: iconSize,
+                padding: padding,
+                style: style,
+                tooltip: '评论记录',
+                onPressed: () => Get.toNamed('/myReply'),
+                icon: const Icon(Icons.message_outlined),
+              ),
+            if (!hideNonKid)
+              IconButton(
                 iconSize: iconSize,
                 padding: padding,
                 style: style,
@@ -195,19 +200,17 @@ class _MediaPageState extends CommonPageState<MinePage>
                 icon: anonymity
                     ? const Icon(MdiIcons.incognito)
                     : const Icon(MdiIcons.incognitoOff),
-              );
-            },
-          ),
-          IconButton(
-            iconSize: iconSize,
-            padding: padding,
-            style: style,
-            tooltip: '切换账号',
-            onPressed: () => LoginPageController.switchAccountDialog(context),
-            icon: const Icon(Icons.switch_account_outlined),
-          ),
-          Obx(
-            () => IconButton(
+              ),
+            if (!parental.enabled.value)
+              IconButton(
+                iconSize: iconSize,
+                padding: padding,
+                style: style,
+                tooltip: '切换账号',
+                onPressed: () => LoginPageController.switchAccountDialog(context),
+                icon: const Icon(Icons.switch_account_outlined),
+              ),
+            IconButton(
               iconSize: iconSize,
               padding: padding,
               style: style,
@@ -215,18 +218,18 @@ class _MediaPageState extends CommonPageState<MinePage>
               onPressed: controller.onChangeTheme,
               icon: controller.themeType.value.icon,
             ),
-          ),
-          IconButton(
-            iconSize: iconSize,
-            padding: padding,
-            style: style,
-            tooltip: '设置',
-            onPressed: () => Get.toNamed('/setting', preventDuplicates: false),
-            icon: const Icon(Icons.settings_outlined),
-          ),
-          const SizedBox(width: 16),
-        ],
-      ),
+            IconButton(
+              iconSize: iconSize,
+              padding: padding,
+              style: style,
+              tooltip: '设置',
+              onPressed: () => Get.toNamed('/setting', preventDuplicates: false),
+              icon: const Icon(Icons.settings_outlined),
+            ),
+            const SizedBox(width: 16),
+          ],
+        );
+      }),
     );
   }
 

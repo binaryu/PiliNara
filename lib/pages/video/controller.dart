@@ -233,13 +233,13 @@ class VideoDetailController extends GetxController
   // 预设的解码格式
   late List<VideoDecodeFormatType> preferCodecs = Pref.preferCodecs;
 
-  bool get showReply => isFileSource
+  late final bool showReply = isFileSource
       ? false
       : isUgc
       ? plPlayerController.showVideoReply
       : plPlayerController.showBangumiReply;
 
-  bool get showRelatedVideo =>
+  late final bool showRelatedVideo =
       isFileSource ? false : plPlayerController.showRelatedVideo;
 
   ScrollController? introScrollCtr;
@@ -902,6 +902,9 @@ class VideoDetailController extends GetxController
 
   /// 发送弹幕
   Future<void> showShootDanmakuSheet() async {
+    if (!plPlayerController.enableShowDanmaku.value) {
+      return;
+    }
     if (plPlayerController.dmState.contains(cid.value)) {
       SmartDialog.showToast('UP主已关闭弹幕');
       return;
@@ -2045,7 +2048,7 @@ class VideoDetailController extends GetxController
   }
 
   Future<void> _getDmCount() async {
-    if (isFileSource) return;
+    if (isFileSource || !plPlayerController.enableShowDanmaku.value) return;
     final requestCid = cid.value;
     final elems = await _fetchAllDanmaku();
     if (elems == null || isClosed || cid.value != requestCid) return;
@@ -2053,7 +2056,11 @@ class VideoDetailController extends GetxController
   }
 
   Future<void> ensureDmCount() async {
-    if (!isClosed && !isFileSource && dmCount.value == null && videoState.value) {
+    if (!isClosed &&
+        !isFileSource &&
+        plPlayerController.enableShowDanmaku.value &&
+        dmCount.value == null &&
+        videoState.value) {
       await _getDmCount();
     }
   }

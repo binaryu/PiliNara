@@ -40,6 +40,10 @@ abstract final class SettingBoxKey {
       audioPlayMode = 'audioPlayMode',
       showBatteryLevel = 'showBatteryLevel',
       playerVolume = 'playerVolume',
+      enableDefaultVolume = 'enableDefaultVolume',
+      defaultVolume = 'defaultVolume',
+      enableForceVolume = 'enableForceVolume',
+      forceVolume = 'forceVolume',
       maxVolume = 'maxVolume',
       videoBrightness = 'videoBrightness',
       videoContrast = 'videoContrast',
@@ -110,6 +114,7 @@ abstract final class SettingBoxKey {
       showViewPoints = 'showViewPoints',
       showViewPointsOverlay = 'showViewPointsOverlay',
       showRelatedVideo = 'showRelatedVideo',
+      showVideoActionBar = 'showVideoActionBar',
       showVideoReply = 'showVideoReply',
       showBangumiReply = 'showBangumiReply',
       alwaysExpandIntroPanel = 'alwaysExapndIntroPanel',
@@ -361,7 +366,30 @@ abstract final class SettingBoxKey {
       remarkReplaceName = 'remarkReplaceName',
       appFont = 'appFont',
       customAppFont = 'customAppFont',
-      customAppFontNames = 'customAppFontNames';
+      customAppFontNames = 'customAppFontNames',
+      parentalControlEnabled = 'parentalControlEnabled',
+      parentalPinHash = 'parentalPinHash',
+      parentalDailyLimitEnabled = 'parentalDailyLimitEnabled',
+      parentalDailyLimitMinutes = 'parentalDailyLimitMinutes',
+      parentalSingleLimitEnabled = 'parentalSingleLimitEnabled',
+      parentalSingleLimitMinutes = 'parentalSingleLimitMinutes',
+      parentalRestMinutes = 'parentalRestMinutes',
+      parentalCurfewEnabled = 'parentalCurfewEnabled',
+      parentalCurfewStartMinutes = 'parentalCurfewStartMinutes',
+      parentalCurfewEndMinutes = 'parentalCurfewEndMinutes',
+      parentalFinishCurrentVideo = 'parentalFinishCurrentVideo',
+      parentalLockSettings = 'parentalLockSettings',
+      parentalLockPlayerMore = 'parentalLockPlayerMore',
+      parentalDisableAutoPlayRelated = 'parentalDisableAutoPlayRelated',
+      parentalLockNormalSpeed = 'parentalLockNormalSpeed',
+      parentalHideSearch = 'parentalHideSearch',
+      parentalHideSearchTrending = 'parentalHideSearchTrending',
+      parentalHideNonKidTabs = 'parentalHideNonKidTabs',
+      parentalCuratedMode = 'parentalCuratedMode',
+      parentalCuratedChannels = 'parentalCuratedChannels',
+      parentalCuratedLargeCard = 'parentalCuratedLargeCard',
+      parentalCuratedLockNav = 'parentalCuratedLockNav',
+      parentalBlockedBvids = 'parentalBlockedBvids';
 }
 
 abstract final class LocalCacheKey {
@@ -382,7 +410,16 @@ abstract final class LocalCacheKey {
       remarkMids = 'remarkMids',
       cdnNodeList = 'cdnNodeList',
       cdnNodeListTime = 'cdnNodeListTime',
-      cdnNodeRegion = 'cdnNodeRegion';
+      cdnNodeRegion = 'cdnNodeRegion',
+      parentalUsageDate = 'parentalUsageDate',
+      parentalDailyUsedSeconds = 'parentalDailyUsedSeconds',
+      parentalExtraSeconds = 'parentalExtraSeconds',
+      parentalBypassDate = 'parentalBypassDate',
+      parentalContinuousSeconds = 'parentalContinuousSeconds',
+      parentalLastActiveEpochMs = 'parentalLastActiveEpochMs',
+      parentalRestUntilEpochMs = 'parentalRestUntilEpochMs',
+      parentalCurfewAllowUntilMs = 'parentalCurfewAllowUntilMs',
+      parentalLastSeenEpochMs = 'parentalLastSeenEpochMs';
 }
 
 abstract final class VideoBoxKey {

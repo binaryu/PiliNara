@@ -187,21 +187,26 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   }
 
   void _onVolumeChanged(double value) {
-    if (mounted && !plPlayerController.volumeInterceptEventStream) {
-      plPlayerController.volume.value = value;
-      if (Platform.isIOS && !FlutterVolumeController.showSystemUI) {
-        plPlayerController
-          ..volumeIndicator.value = true
-          ..volumeTimer?.cancel()
-          ..volumeTimer = Timer(
-            const Duration(milliseconds: 800),
-            () {
-              if (mounted) {
-                plPlayerController.volumeIndicator.value = false;
-              }
-            },
-          );
-      }
+    if (!mounted || plPlayerController.volumeInterceptEventStream) {
+      return;
+    }
+    if (plPlayerController.isForceVolumeActive && !Pref.enableAppVolume) {
+      unawaited(plPlayerController.handleExternalSystemVolumeChange(value));
+      return;
+    }
+    plPlayerController.volume.value = value;
+    if (Platform.isIOS && !FlutterVolumeController.showSystemUI) {
+      plPlayerController
+        ..volumeIndicator.value = true
+        ..volumeTimer?.cancel()
+        ..volumeTimer = Timer(
+          const Duration(milliseconds: 800),
+          () {
+            if (mounted) {
+              plPlayerController.volumeIndicator.value = false;
+            }
+          },
+        );
     }
   }
 
@@ -311,6 +316,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     if (PlatformUtils.isMobile) {
       Future.microtask(() async {
         try {
+          await plPlayerController.applyVolumePolicyOnEnter();
           if (Pref.enableAppVolume) {
             // 应用内音量模式：显示系统原生 HUD，不显示应用内指示器
             FlutterVolumeController.updateShowSystemUI(true);
@@ -328,8 +334,10 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               emitOnStart: false,
             );
           } else {
-            FlutterVolumeController.updateShowSystemUI(true);
-            _getCurrVolume();
+            if (!plPlayerController.isForceVolumeActive) {
+              FlutterVolumeController.updateShowSystemUI(true);
+              _getCurrVolume();
+            }
             FlutterVolumeController.addListener(
               _onVolumeChanged,
               category: AudioSessionCategory.playback,
@@ -401,6 +409,10 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Keep playing in the PiP window.
     if (Platform.isIOS && IOSPipHelper.isActive) return;
+    if (state == AppLifecycleState.resumed &&
+        plPlayerController.isForceVolumeActive) {
+      unawaited(plPlayerController.enforceForceVolumeIfNeeded());
+    }
     if (!plPlayerController.continuePlayInBackground.value) {
       if (const <AppLifecycleState>[.paused, .detached].contains(state)) {
         final player = plPlayerController.videoPlayerController;
@@ -468,6 +480,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     _removeDmAction();
     if (PlatformUtils.isMobile) {
       FlutterVolumeController.removeListener();
+      unawaited(FlutterVolumeController.updateShowSystemUI(true));
     }
     super.dispose();
   }
@@ -1047,7 +1060,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       if (flag) .fit,
       if (isNotFileSource) .aiTranslate,
       .subtitle,
-      .speed,
+      if (!plPlayerController.isSpeedLockedNormal) .speed,
       if (isNotFileSource && flag) .qa,
       if (!plPlayerController.isDesktopPip) .fullscreen,
     ];
@@ -1273,7 +1286,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           // 全屏
           _gestureType = .center;
         } else {
-          if (!plPlayerController.enableSlideVolumeBrightness) {
+          if (!plPlayerController.enableSlideVolumeBrightness ||
+              plPlayerController.isForceVolumeActive) {
             return;
           }
           // 右边区域
@@ -1366,6 +1380,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         }
       }
     } else if (_gestureType == .right) {
+      if (plPlayerController.isForceVolumeActive) {
+        return;
+      }
       // 右边区域
       EasyThrottle.throttle(
         'setVolume',
@@ -1497,6 +1514,10 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
   void _onTwoFingerDoubleTap() {
     if (plPlayerController.controlsLock.value) return;
+    if (!plPlayerController.isLive &&
+        !plPlayerController.enableShowDanmaku.value) {
+      return;
+    }
     plPlayerController.toggleDanmaku(showToast: true);
   }
 

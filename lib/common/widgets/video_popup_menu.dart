@@ -9,6 +9,7 @@ import 'package:PiliPlus/models_new/space/space_archive/item.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/pages/video/ai_conclusion/view.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
+import 'package:PiliPlus/services/parental_control_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/recommend_filter.dart';
@@ -202,7 +203,7 @@ class VideoPopupMenu extends StatelessWidget {
                 _addBlockedUser();
               },
             ),
-            if (title.isNotEmpty)
+            if (title.isNotEmpty) ...[
               _DialogChipAction(
                 label: '标题:$title',
                 onPressed: () {
@@ -218,6 +219,14 @@ class VideoPopupMenu extends StatelessWidget {
                   );
                 },
               ),
+              _DialogChipAction(
+                label: '自定义标题关键词',
+                onPressed: () {
+                  Get.back();
+                  _showCustomTitleKeywordDialog(context, title);
+                },
+              ),
+            ],
             _DialogChipAction(
               label: zoneName?.isNotEmpty == true ? '频道:$zoneName' : '频道:无法获取',
               onPressed: () {
@@ -246,6 +255,26 @@ class VideoPopupMenu extends StatelessWidget {
           child: const Text('取消'),
         ),
       ],
+    );
+  }
+
+  Future<void> _showCustomTitleKeywordDialog(
+    BuildContext context,
+    String initialTitle,
+  ) async {
+    final keyword = await showDialog<String>(
+      context: context,
+      builder: (_) => _CustomKeywordDialog(initialText: initialTitle),
+    );
+    if (keyword == null || keyword.trim().isEmpty) return;
+    _appendKeyword(
+      key: SettingBoxKey.banWordForRecommend,
+      value: keyword,
+      applyRegex: (value) {
+        RecommendFilter.rcmdRegExp = value;
+        RecommendFilter.enableFilter = value.isNotEmpty;
+      },
+      successMsg: '已加入标题关键词屏蔽',
     );
   }
 
@@ -303,6 +332,19 @@ class VideoPopupMenu extends StatelessWidget {
           const Icon(MdiIcons.accountOff, size: 16),
           () => _showLocalBlockDialog(context),
         ),
+        if (ParentalControlService.instance.enabled.value &&
+            videoItem.bvid?.isNotEmpty == true)
+          _VideoCustomAction(
+            '不给宝宝看（拉黑该视频）',
+            const Icon(Icons.child_care_outlined, size: 16),
+            () async {
+              await ParentalControlService.instance.blockBvid(
+                videoItem.bvid!,
+                title: videoItem.title,
+              );
+              onRemove?.call();
+            },
+          ),
         _VideoCustomAction(
           '不感兴趣',
           const Icon(MdiIcons.thumbDownOutline, size: 16),
@@ -556,6 +598,64 @@ class VideoPopupMenu extends StatelessWidget {
           size: iconSize,
         ),
       ),
+    );
+  }
+}
+
+class _CustomKeywordDialog extends StatefulWidget {
+  const _CustomKeywordDialog({required this.initialText});
+
+  final String initialText;
+
+  @override
+  State<_CustomKeywordDialog> createState() => _CustomKeywordDialogState();
+}
+
+class _CustomKeywordDialogState extends State<_CustomKeywordDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialText);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final outline = ColorScheme.of(context).outline;
+    return AlertDialog(
+      title: const Text('自定义标题关键词屏蔽'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLines: 3,
+        minLines: 1,
+        decoration: InputDecoration(
+          hintText: '输入或截取要屏蔽的关键词',
+          suffixIcon: IconButton(
+            tooltip: '清空',
+            icon: const Icon(Icons.clear, size: 18),
+            onPressed: _controller.clear,
+          ),
+        ),
+        onSubmitted: (value) => Navigator.of(context).pop(value),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('取消', style: TextStyle(color: outline)),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('确定'),
+        ),
+      ],
     );
   }
 }

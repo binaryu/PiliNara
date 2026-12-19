@@ -20,6 +20,7 @@ import 'package:PiliPlus/pages/video/introduction/pgc/widgets/episode.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/widgets/season.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/widgets/section.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/action_item.dart';
+import 'package:PiliPlus/services/parental_control_service.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -88,7 +89,8 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
           ),
           const SizedBox(height: 6),
           // 点赞收藏转发 布局样式2
-          if (introController.isPgc) actionGrid(item.stat!, introController),
+          if (introController.isPgc && Pref.showVideoActionBar)
+            actionGrid(item.stat!, introController),
           if (isPortrait ||
               !videoDetailCtr.plPlayerController.horizontalSeasonPanel) ...[
             // seasons
@@ -273,7 +275,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          subBtn(),
+          if (!ParentalControlService.instance.curatedLockNav.value) subBtn(),
         ],
       );
       List<Widget> desc() => [
@@ -335,7 +337,10 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
     Widget upInfo(int mid, String avatar, String name, {String? role}) =>
         GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => Get.toNamed('/member?mid=$mid'),
+          onTap: () {
+            if (ParentalControlService.instance.curatedLockNav.value) return;
+            Get.toNamed('/member?mid=$mid');
+          },
           child: Row(
             spacing: 8,
             mainAxisSize: MainAxisSize.min,

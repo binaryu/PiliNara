@@ -33,6 +33,7 @@ import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/services/live_pip_overlay_service.dart';
+import 'package:PiliPlus/services/parental_control_service.dart';
 import 'package:PiliPlus/services/pip_overlay_service.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/accounts.dart';
@@ -205,6 +206,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   // final Durations durations;
 
   String get bvid => _bvid!;
+  String? get currentBvid => _bvid;
+
+  bool get isSpeedLockedNormal =>
+      !isLive && ParentalControlService.instance.isSpeedLockedNormal;
 
   bool isCurrentVideoSource({
     required String bvid,
@@ -546,9 +551,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   late final horizontalSeasonPanel = Pref.horizontalSeasonPanel;
   late final preInitPlayer = Pref.preInitPlayer;
-  late final showRelatedVideo = Pref.showRelatedVideo;
-  late final showVideoReply = Pref.showVideoReply;
-  late final showBangumiReply = Pref.showBangumiReply;
+  bool get showRelatedVideo => Pref.showRelatedVideo;
+  bool get showVideoReply => Pref.showVideoReply;
+  bool get showBangumiReply => Pref.showBangumiReply;
   late final reverseFromFirst = Pref.reverseFromFirst;
   late final horizontalPreview = Pref.horizontalPreview;
   DmChartSource get dmChartSource => Pref.dmChartSource;
@@ -1317,6 +1322,17 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       }
     }
 
+    await applyVolumePolicyOnEnter(player: player);
+    if (isSpeedLockedNormal && _playbackSpeed.value != 1.0) {
+      await setPlaybackSpeed(1.0);
+    }
+    if (ParentalControlService.instance.shouldBlockPlayback(
+      bvid: _bvid,
+      cid: cid,
+    )) {
+      _autoPlay = false;
+    }
+
     final Map<String, String> extras = {
       if (dataSource is FileSource)
         'cache': 'no'
@@ -1655,6 +1671,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   /// 设置倍速
   Future<void> setPlaybackSpeed(double speed) async {
+    if (isSpeedLockedNormal) {
+      speed = 1.0;
+    }
     lastPlaybackSpeed = playbackSpeed;
 
     if (speed == _videoPlayerController?.state.rate) return;
@@ -1709,6 +1728,12 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     bool userInitiated = false,
   }) async {
     if (_playerCount == 0) return;
+    if (ParentalControlService.instance.shouldBlockPlayback(
+      bvid: _bvid,
+      cid: cid,
+    )) {
+      return;
+    }
     // 播放时自动隐藏控制条
     final showControlsOnNextPlay = _consumeShowControlsOnNextPlay();
     if (showControlsOnNextPlay) {
@@ -1768,6 +1793,138 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   Timer? volumeTimer;
   bool volumeInterceptEventStream = false;
 
+  bool _pendingDefaultVolume = false;
+  double? _lockedSystemVolume;
+  Timer? _forceVolumeUnlockTimer;
+
+  bool get isForceVolumeActive =>
+      PlatformUtils.isMobile && !isLive && Pref.enableForceVolume;
+
+  bool get isDefaultVolumeActive =>
+      PlatformUtils.isMobile &&
+      !isLive &&
+      !Pref.enableForceVolume &&
+      Pref.enableDefaultVolume;
+
+  void markVideoPageEntered() {
+    if (PlatformUtils.isMobile && !isLive) {
+      _pendingDefaultVolume = true;
+    }
+  }
+
+  void clearForceVolumeLock() {
+    _lockedSystemVolume = null;
+    _forceVolumeUnlockTimer?.cancel();
+    _forceVolumeUnlockTimer = null;
+    volumeInterceptEventStream = false;
+    if (PlatformUtils.isMobile) {
+      unawaited(FlutterVolumeController.updateShowSystemUI(true));
+    }
+  }
+
+  Future<void> applyVolumePolicyOnEnter({Player? player}) async {
+    if (!PlatformUtils.isMobile || isLive) return;
+    if (isForceVolumeActive) {
+      _pendingDefaultVolume = false;
+      await _applyTargetVolume(
+        Pref.forceVolume,
+        player: player,
+        isForceLock: true,
+      );
+    } else if (isDefaultVolumeActive && _pendingDefaultVolume) {
+      _pendingDefaultVolume = false;
+      await _applyTargetVolume(
+        Pref.defaultVolume,
+        player: player,
+        isForceLock: false,
+      );
+    }
+  }
+
+  Future<void> enforceForceVolumeIfNeeded() async {
+    if (!isForceVolumeActive) {
+      clearForceVolumeLock();
+      return;
+    }
+    await _applyTargetVolume(Pref.forceVolume, isForceLock: true);
+  }
+
+  Future<void> handleExternalSystemVolumeChange(double reportedValue) async {
+    if (!isForceVolumeActive || Pref.enableAppVolume) return;
+    final target = Pref.forceVolume;
+    final locked = _lockedSystemVolume ?? target;
+    if ((reportedValue - locked).abs() <= 0.005) {
+      volume.value = reportedValue;
+      return;
+    }
+    await _applySystemVolumeSilently(target, isForceLock: true);
+  }
+
+  Future<void> _applyTargetVolume(
+    double target, {
+    Player? player,
+    required bool isForceLock,
+  }) async {
+    final clamped = target.clamp(0.0, 1.0).toDouble();
+    if (Pref.enableAppVolume) {
+      volume.value = clamped;
+      await setVolumeCapped(player ?? _videoPlayerController, clamped);
+    } else {
+      await _applySystemVolumeSilently(clamped, isForceLock: isForceLock);
+    }
+  }
+
+  Future<void> _applySystemVolumeSilently(
+    double target, {
+    required bool isForceLock,
+    int verifyRetries = 0,
+  }) async {
+    final clamped = target.clamp(0.0, 1.0).toDouble();
+    volumeTimer?.cancel();
+    _forceVolumeUnlockTimer?.cancel();
+    volumeInterceptEventStream = true;
+    try {
+      await FlutterVolumeController.updateShowSystemUI(false);
+      await FlutterVolumeController.setVolume(clamped);
+      final actual = await FlutterVolumeController.getVolume();
+      final effective = actual ?? clamped;
+      volume.value = effective;
+      if (isForceLock) {
+        _lockedSystemVolume = effective;
+      } else {
+        await FlutterVolumeController.updateShowSystemUI(true);
+      }
+    } catch (err) {
+      if (kDebugMode) debugPrint(err.toString());
+    } finally {
+      _forceVolumeUnlockTimer = Timer(const Duration(milliseconds: 300), () {
+        volumeInterceptEventStream = false;
+        if (isForceLock && isForceVolumeActive && !Pref.enableAppVolume) {
+          unawaited(
+            FlutterVolumeController.getVolume().then((current) {
+              if (!isForceVolumeActive ||
+                  Pref.enableAppVolume ||
+                  volumeInterceptEventStream ||
+                  current == null) {
+                return;
+              }
+              final locked = _lockedSystemVolume ?? clamped;
+              if ((current - locked).abs() > 0.005 && verifyRetries < 3) {
+                unawaited(
+                  _applySystemVolumeSilently(
+                    Pref.forceVolume,
+                    isForceLock: true,
+                    verifyRetries: verifyRetries + 1,
+                  ),
+                );
+              }
+            }).catchError((_) {}),
+          );
+        }
+      });
+    }
+  }
+
   double get maxVolume => PlatformUtils.isDesktop
       ? Pref.maxVolume
       : (Pref.enableAppVolume && Pref.enableVolumeBoost ? 2.0 : 1.0);
@@ -1791,6 +1948,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   Future<void> setVolume(double volume, {bool showIndicator = true}) async {
+    if (isForceVolumeActive) {
+      await enforceForceVolumeIfNeeded();
+      return;
+    }
     if (this.volume.value != volume) {
       this.volume.value = volume;
       try {
@@ -1878,11 +2039,14 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
       SmartDialog.showToast('已切换到同步系统音量模式');
     }
+    if (isForceVolumeActive) {
+      await enforceForceVolumeIfNeeded();
+    }
   }
 
   /// duck 事件处理（由 audio_session.dart 调用）
   Future<void> handleDuck(bool begin) async {
-    if (!PlatformUtils.isMobile) return;
+    if (!PlatformUtils.isMobile || isForceVolumeActive) return;
 
     if (Pref.enableAppVolume) {
       // 应用内音量模式：使用临时音量，不影响持久化值
@@ -1945,7 +2109,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   /// 设置长按倍速状态 live模式下禁用
   Future<void> setLongPressStatus(bool val, {bool isCancel = false}) async {
-    if (isLive) {
+    if (isLive || isSpeedLockedNormal) {
       return;
     }
     if (controlsLock.value) {
@@ -2094,6 +2258,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       durationInMilliseconds - positionInMilliseconds <= 50;
 
   void toggleDanmaku({bool showToast = false}) {
+    if (!isLive && !enableShowDanmaku.value) return;
     final newVal = !enableShowDanmakuAdaptive.value;
     enableShowDanmakuAdaptive.value = newVal;
     if (!tempPlayerConf) {
@@ -2793,6 +2958,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       IOSPipHelper.dispose();
     }
     _timer?.cancel();
+    _forceVolumeUnlockTimer?.cancel();
+    _forceVolumeUnlockTimer = null;
+    _lockedSystemVolume = null;
+    _pendingDefaultVolume = false;
     persistVideoPictureSettings();
     // _position.close();
     // _playerEventSubs?.cancel();

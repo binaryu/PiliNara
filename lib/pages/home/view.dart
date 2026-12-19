@@ -5,8 +5,10 @@ import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/home/home_preview_scope.dart';
+import 'package:PiliPlus/pages/home/kid_curated_home.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
+import 'package:PiliPlus/services/parental_control_service.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -44,6 +46,18 @@ class _HomePageState extends CommonPageState<HomePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (!widget.preview) {
+      return Obx(() {
+        if (ParentalControlService.instance.curatedMode.value) {
+          return KidCuratedHome(mainController: _mainController);
+        }
+        return _buildDefaultHome(context);
+      });
+    }
+    return _buildDefaultHome(context);
+  }
+
+  Widget _buildDefaultHome(BuildContext context) {
     Widget tabBar;
     if (_homeController.tabs.length > 1) {
       tabBar = Padding(
@@ -104,15 +118,25 @@ class _HomePageState extends CommonPageState<HomePage>
 
   Widget customAppBar() {
     const padding = EdgeInsets.fromLTRB(14, 6, 14, 0);
-    final child = Row(
-      children: [
-        searchBar(),
-        const SizedBox(width: 4),
-        msgBadge(_mainController),
-        const SizedBox(width: 8),
-        userAvatar(colorScheme: _colorScheme, mainController: _mainController),
-      ],
-    );
+    final child = Obx(() {
+      final parental = ParentalControlService.instance;
+      final hideSearch = parental.hideSearch.value;
+      final hideMsg = parental.hideNonKidTabs.value;
+      return Row(
+        children: [
+          if (hideSearch) const Spacer() else searchBar(),
+          if (!hideMsg) ...[
+            const SizedBox(width: 4),
+            msgBadge(_mainController),
+          ],
+          const SizedBox(width: 8),
+          userAvatar(
+            colorScheme: _colorScheme,
+            mainController: _mainController,
+          ),
+        ],
+      );
+    });
     if (_homeController.hideTopBar) {
       if (_mainController.barOffset case final barOffset?) {
         return Obx(
@@ -168,7 +192,9 @@ class _HomePageState extends CommonPageState<HomePage>
             ),
             onTap: () => Get.toNamed(
               '/search',
-              parameters: _homeController.enableSearchWord
+              parameters:
+                  _homeController.enableSearchWord &&
+                      !ParentalControlService.instance.hideSearchTrending.value
                   ? {'hintText': _homeController.defaultSearch.value}
                   : null,
             ),
@@ -184,7 +210,9 @@ class _HomePageState extends CommonPageState<HomePage>
                 Expanded(
                   child: Obx(
                     () => Text(
-                      _homeController.defaultSearch.value,
+                      ParentalControlService.instance.hideSearchTrending.value
+                          ? '搜索'
+                          : _homeController.defaultSearch.value,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: _colorScheme.outline),

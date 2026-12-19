@@ -37,6 +37,7 @@ import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_layout.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/fullscreen_layout_editor.dart';
+import 'package:PiliPlus/services/parental_control_service.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart'
     show shutdownTimerService, ShutdownPanel;
 import 'package:PiliPlus/utils/accounts.dart';
@@ -533,6 +534,7 @@ class HeaderControlState extends State<HeaderControl>
           isMobile: PlatformUtils.isMobile,
           supportsPip: (Platform.isAndroid && PiliAndroidHelper.isPipAvailable) ||
               (Platform.isIOS && IOSPipHelper.isAvailable),
+          showDanmakuControls: controller.enableShowDanmaku.value,
           onSave: controller.saveFullscreenLayout,
         ),
       );
@@ -913,28 +915,30 @@ class HeaderControlState extends State<HeaderControl>
                   descPosType: .subtitle,
                   descStyle: subTitleStyle,
                 ),
-                ListTile(
-                  dense: true,
-                  onTap: () {
-                    Get.back();
-                    showDanmakuPool();
-                  },
-                  leading: const Icon(CustomIcons.dm_on, size: 20),
-                  title: const Text('弹幕列表', style: titleStyle),
-                ),
-                ListTile(
-                  dense: true,
-                  onTap: () {
-                    Get.back();
-                    showSetDanmaku(
-                      maskController: isFileSource
-                          ? null
-                          : videoDetailCtr.danmakuMaskController,
-                    );
-                  },
-                  leading: const Icon(CustomIcons.dm_settings, size: 20),
-                  title: const Text('弹幕设置', style: titleStyle),
-                ),
+                if (plPlayerController.enableShowDanmaku.value) ...[
+                  ListTile(
+                    dense: true,
+                    onTap: () {
+                      Get.back();
+                      showDanmakuPool();
+                    },
+                    leading: const Icon(CustomIcons.dm_on, size: 20),
+                    title: const Text('弹幕列表', style: titleStyle),
+                  ),
+                  ListTile(
+                    dense: true,
+                    onTap: () {
+                      Get.back();
+                      showSetDanmaku(
+                        maskController: isFileSource
+                            ? null
+                            : videoDetailCtr.danmakuMaskController,
+                      );
+                    },
+                    leading: const Icon(CustomIcons.dm_settings, size: 20),
+                    title: const Text('弹幕设置', style: titleStyle),
+                  ),
+                ],
                 ListTile(
                   dense: true,
                   onTap: () {
@@ -1943,6 +1947,7 @@ class HeaderControlState extends State<HeaderControl>
     final showOnline = !isFileSource &&
         (layout?.shows(PlayerLayoutControl.online) ?? introController.isShowOnlineTotal);
     final showDmCount = !isFileSource &&
+        plPlayerController.enableShowDanmaku.value &&
         (layout?.shows(PlayerLayoutControl.dmCount) ?? introController.isShowDmCount);
     showCurrTimeIfNeeded(isFullScreen);
 
@@ -2184,6 +2189,7 @@ class HeaderControlState extends State<HeaderControl>
                     if (showOnline)
                       '${introController.total.value}人正在看',
                     if (showDmCount &&
+                        plPlayerController.enableShowDanmaku.value &&
                         videoDetailCtr.dmCount.value != null)
                       '${videoDetailCtr.dmCount.value}条弹幕',
                   ];
@@ -2289,88 +2295,93 @@ class HeaderControlState extends State<HeaderControl>
                   ?headerWidgets[PlayerLayoutControl.sponsorSubmit],
                   ?headerWidgets[PlayerLayoutControl.sponsorInfo],
                 ],
-                if (!isPortrait || isFullScreen || PlatformUtils.isDesktop) ...[
-                  SizedBox(
-                    width: btnWidth,
-                    height: btnHeight,
-                    child: IconButton(
-                      tooltip: '发弹幕',
-                      style: btnStyle,
-                      onPressed: videoDetailCtr.showShootDanmakuSheet,
-                      icon: const Icon(
-                        Icons.comment_outlined,
-                        size: 19,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: btnWidth,
-                    height: btnHeight,
-                    child: Obx(
-                      () {
-                        final enableShowDanmaku =
-                            plPlayerController.enableShowDanmaku.value;
-                        return IconButton(
-                          tooltip: "${enableShowDanmaku ? '关闭' : '开启'}弹幕",
+                Obx(() {
+                  if (!plPlayerController.enableShowDanmaku.value) {
+                    return const SizedBox.shrink();
+                  }
+                  return Row(
+                    mainAxisSize: .min,
+                    children: [
+                      if (!isPortrait ||
+                          isFullScreen ||
+                          PlatformUtils.isDesktop) ...[
+                        SizedBox(
+                          width: btnWidth,
+                          height: btnHeight,
+                          child: IconButton(
+                            tooltip: '发弹幕',
+                            style: btnStyle,
+                            onPressed: videoDetailCtr.showShootDanmakuSheet,
+                            icon: const Icon(
+                              Icons.comment_outlined,
+                              size: 19,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: btnWidth,
+                          height: btnHeight,
+                          child: IconButton(
+                            tooltip: '关闭弹幕',
+                            style: btnStyle,
+                            onPressed: () {
+                              plPlayerController.enableShowDanmaku.value =
+                                  false;
+                              plPlayerController.danmakuController?.clear();
+                              if (!plPlayerController.tempPlayerConf) {
+                                setting.put(
+                                  SettingBoxKey.enableShowDanmaku,
+                                  false,
+                                );
+                              }
+                            },
+                            icon: const Icon(
+                              size: 20,
+                              CustomIcons.dm_on,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                      SizedBox(
+                        width: btnWidth,
+                        height: btnHeight,
+                        child: IconButton(
+                          tooltip: '弹幕设置',
                           style: btnStyle,
-                          onPressed: () {
-                            final newVal = !enableShowDanmaku;
-                            plPlayerController.enableShowDanmaku.value = newVal;
-                            if (!plPlayerController.tempPlayerConf) {
-                              setting.put(
-                                SettingBoxKey.enableShowDanmaku,
-                                newVal,
-                              );
-                            }
-                          },
-                          icon: enableShowDanmaku
-                              ? const Icon(
-                                  size: 20,
-                                  CustomIcons.dm_on,
-                                  color: Colors.white,
-                                )
-                              : const Icon(
-                                  size: 20,
-                                  CustomIcons.dm_off,
-                                  color: Colors.white,
-                                ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-                SizedBox(
-                  width: btnWidth,
-                  height: btnHeight,
-                  child: IconButton(
-                    tooltip: '弹幕设置',
-                    style: btnStyle,
-                    onPressed: showSetDanmaku,
-                    icon: const Icon(
-                      size: 20,
-                      CustomIcons.dm_settings,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
+                          onPressed: showSetDanmaku,
+                          icon: const Icon(
+                            size: 20,
+                            CustomIcons.dm_settings,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }),
                 if (layout != null)
                   ...headerControls(layout.items(PlayerLayoutRegion.header).skip(3))
                 else
                   ?headerWidgets[PlayerLayoutControl.pip],
-                SizedBox(
-                  width: btnWidth,
-                  height: btnHeight,
-                  child: IconButton(
-                    tooltip: "更多设置",
-                    style: btnStyle,
-                    onPressed: showSettingSheet,
-                    icon: const Icon(
-                      Icons.more_vert_outlined,
-                      size: 19,
-                      color: Colors.white,
-                    ),
-                  ),
+                Obx(
+                  () => ParentalControlService.instance.shouldHidePlayerMore
+                      ? const SizedBox.shrink()
+                      : SizedBox(
+                          width: btnWidth,
+                          height: btnHeight,
+                          child: IconButton(
+                            tooltip: "更多设置",
+                            style: btnStyle,
+                            onPressed: showSettingSheet,
+                            icon: const Icon(
+                              Icons.more_vert_outlined,
+                              size: 19,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
                 ),
               ],
             ),

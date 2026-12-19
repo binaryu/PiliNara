@@ -12,6 +12,7 @@ import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
 import 'package:PiliPlus/models/model_hot_video_item.dart';
+import 'package:PiliPlus/services/parental_control_service.dart';
 import 'package:PiliPlus/models/model_rec_video_item.dart';
 import 'package:PiliPlus/models/pgc_lcf.dart';
 import 'package:PiliPlus/models/video/play/url.dart';
@@ -416,6 +417,25 @@ abstract final class VideoHttp {
     }
   }
 
+  static bool shouldFilterRelatedVideo(HotVideoItemModel item) {
+    if (ParentalControlService.instance.isBvidBlocked(item.bvid)) {
+      return true;
+    }
+    if (!RecommendFilter.applyFilterToRelatedVideos) {
+      return false;
+    }
+    if (RecommendFilter.filterAll(item)) {
+      return true;
+    }
+    if (enableFilter &&
+        !RecommendFilter.isWhitelisted(item.owner.mid) &&
+        item.tname != null &&
+        zoneRegExp.hasMatch(item.tname!)) {
+      return true;
+    }
+    return false;
+  }
+
   // 相关视频
   static Future<LoadingState<List<HotVideoItemModel>?>> relatedVideoList({
     required String bvid,
@@ -429,7 +449,7 @@ abstract final class VideoHttp {
           ?.whereNotBlocked((e) => e['owner']?['mid'])
           .map((i) => HotVideoItemModel.fromJson(i));
       final list = RecommendFilter.applyFilterToRelatedVideos
-          ? items?.where((i) => !RecommendFilter.filterAll(i)).toList()
+          ? items?.where((i) => !shouldFilterRelatedVideo(i)).toList()
           : items?.toList();
       return Success(list);
     } else {

@@ -2,12 +2,15 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/model_hot_video_item.dart';
 import 'package:PiliPlus/pages/common/common_list_controller.dart';
+import 'package:PiliPlus/services/parental_control_service.dart';
 import 'package:get/get.dart';
 
 class RelatedController
     extends CommonListController<List<HotVideoItemModel>?, HotVideoItemModel> {
   RelatedController({this.autoQuery = true});
   String bvid = Get.arguments['bvid'];
+  final String? kidChannelKey =
+      Get.arguments is Map ? Get.arguments['kidChannelKey'] as String? : null;
   final bool autoQuery;
 
   @override
@@ -19,6 +22,14 @@ class RelatedController
   }
 
   @override
-  Future<LoadingState<List<HotVideoItemModel>?>> customGetData() =>
-      VideoHttp.relatedVideoList(bvid: bvid);
+  Future<LoadingState<List<HotVideoItemModel>?>> customGetData() {
+    final parental = ParentalControlService.instance;
+    if (parental.curatedMode.value) {
+      return parental.loadSafeRelatedVideos(
+        currentBvid: bvid,
+        preferredChannelKey: kidChannelKey,
+      );
+    }
+    return VideoHttp.relatedVideoList(bvid: bvid);
+  }
 }

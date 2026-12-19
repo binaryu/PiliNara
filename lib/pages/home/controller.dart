@@ -7,6 +7,7 @@ import 'package:PiliPlus/models/common/home_tab_type.dart';
 import 'package:PiliPlus/pages/common/common_controller.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/services/account_service.dart';
+import 'package:PiliPlus/services/parental_control_service.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -48,7 +49,8 @@ class HomeController extends GetxController
       }
     }
 
-    if (enableSearchWord) {
+    if (enableSearchWord &&
+        !ParentalControlService.instance.hideSearchTrending.value) {
       lateCheckSearchAt = DateTime.now().millisecondsSinceEpoch;
       querySearchDefault();
     }
@@ -69,11 +71,28 @@ class HomeController extends GetxController
 
   void setTabConfig() {
     final tabs = GStorage.setting.get(SettingBoxKey.tabBarSort) as List?;
+    List<HomeTabType> resolved;
     if (tabs != null) {
-      this.tabs = tabs.map((i) => HomeTabType.values[i]).toList();
+      resolved = tabs.map((i) => HomeTabType.values[i]).toList();
     } else {
-      this.tabs = HomeTabType.values;
+      resolved = List<HomeTabType>.of(HomeTabType.values);
     }
+
+    if (ParentalControlService.instance.hideNonKidTabs.value) {
+      resolved = resolved
+          .where(
+            (e) =>
+                e != HomeTabType.live &&
+                e != HomeTabType.hot &&
+                e != HomeTabType.rank,
+          )
+          .toList();
+      if (resolved.isEmpty) {
+        resolved = [HomeTabType.rcmd];
+      }
+    }
+
+    this.tabs = resolved;
 
     tabController = TabController(
       initialIndex: max(0, this.tabs.indexOf(HomeTabType.rcmd)),

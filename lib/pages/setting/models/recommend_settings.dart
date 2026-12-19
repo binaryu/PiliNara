@@ -94,6 +94,7 @@ List<SettingsModel> get recommendSettings => [
       RecommendFilter.rcmdUpNameRegExp = value;
       RecommendFilter.enableUpNameFilter = value.isNotEmpty;
     },
+    banScope: '推荐、热门、分区、相关视频',
   ),
   getListBanWordModel(
     title: '分区关键词过滤',
@@ -102,7 +103,7 @@ List<SettingsModel> get recommendSettings => [
       VideoHttp.zoneRegExp = value;
       VideoHttp.enableFilter = value.isNotEmpty;
     },
-    banScope: 'App推荐、热门、分区',
+    banScope: 'App推荐、热门、分区、相关视频',
   ),
   getListUidWithNameModel(
     title: '推荐屏蔽用户',

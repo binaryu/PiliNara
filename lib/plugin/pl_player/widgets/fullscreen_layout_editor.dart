@@ -20,6 +20,7 @@ class FullscreenLayoutEditor extends StatefulWidget {
     required this.onSave,
     this.title = '视频标题',
     this.removeSafeArea = false,
+    this.showDanmakuControls = true,
   });
 
   final FullscreenLayout initial;
@@ -28,6 +29,7 @@ class FullscreenLayoutEditor extends StatefulWidget {
   final Future<void> Function(FullscreenLayout layout) onSave;
   final String title;
   final bool removeSafeArea;
+  final bool showDanmakuControls;
 
   @override
   State<FullscreenLayoutEditor> createState() => _FullscreenLayoutEditorState();
@@ -285,9 +287,11 @@ class _FullscreenLayoutEditorState extends State<FullscreenLayoutEditor> {
         _standalone(PlayerLayoutControl.clock),
       ],
       for (final item in header.take(3).where(_supported)) _slot(item, PlayerLayoutRegion.header),
-      _fixed(const Icon(Icons.comment_outlined, size: 19, color: Colors.white), '发弹幕'),
-      _fixed(const Icon(CustomIcons.dm_on, size: 20, color: Colors.white), '弹幕开关'),
-      _fixed(const Icon(CustomIcons.dm_settings, size: 20, color: Colors.white), '弹幕设置'),
+      if (widget.showDanmakuControls) ...[
+        _fixed(const Icon(Icons.comment_outlined, size: 19, color: Colors.white), '发弹幕'),
+        _fixed(const Icon(CustomIcons.dm_on, size: 20, color: Colors.white), '弹幕开关'),
+        _fixed(const Icon(CustomIcons.dm_settings, size: 20, color: Colors.white), '弹幕设置'),
+      ],
       for (final item in header.skip(3).where(_supported)) _slot(item, PlayerLayoutRegion.header),
       _fixed(const Icon(Icons.more_vert_outlined, size: 19, color: Colors.white), '更多'),
     ];

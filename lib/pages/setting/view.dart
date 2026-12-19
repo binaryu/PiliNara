@@ -8,12 +8,16 @@ import 'package:PiliPlus/pages/about/view.dart';
 import 'package:PiliPlus/pages/login/controller.dart';
 import 'package:PiliPlus/pages/setting/common_setting.dart';
 import 'package:PiliPlus/pages/setting/dynamics_setting.dart';
+import 'package:PiliPlus/pages/setting/parental_control/pin_dialog.dart';
+import 'package:PiliPlus/pages/setting/parental_control/view.dart';
 import 'package:PiliPlus/pages/setting/reply_setting.dart';
 import 'package:PiliPlus/pages/setting/widgets/multi_select_dialog.dart';
 import 'package:PiliPlus/pages/webdav/view.dart';
+import 'package:PiliPlus/services/parental_control_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -39,12 +43,31 @@ class SettingPage extends StatefulWidget {
 }
 
 class _SettingPageState extends State<SettingPage> {
-  late SettingType _type = .privacySetting;
+  late SettingType _type = .parentalControl;
   final RxBool _noAccount = Accounts.account.isEmpty.obs;
   late bool _isPortrait;
   late ThemeData theme;
+  late bool _unlocked;
+  bool _enteredParentSession = false;
+  final _pinPadKey = GlobalKey<ParentalPinPadState>();
+  String? _pinError;
+
+  @override
+  void initState() {
+    super.initState();
+    _unlocked = !ParentalControlService.instance.shouldLockSettings;
+    if (_unlocked) {
+      _enteredParentSession = true;
+      ParentalControlService.instance.enterParentSettings();
+    }
+  }
 
   static const List<_SettingsModel> _items = [
+    _SettingsModel(
+      type: .parentalControl,
+      subtitle: '儿童模式、家长密码锁、每日时长、护眼休息、宵禁',
+      icon: Icon(Icons.child_care_outlined),
+    ),
     _SettingsModel(
       type: .privacySetting,
       subtitle: '账号、黑名单',
@@ -109,6 +132,45 @@ class _SettingPageState extends State<SettingPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_unlocked) {
+      return SimpleScaffold(
+        appBar: AppBar(title: const Text('设置')),
+        body: ViewSafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 320),
+                child: ParentalPinPad(
+                  key: _pinPadKey,
+                  title: '请输入家长密码',
+                  subtitle: '已开启家长锁，验证后可进入设置',
+                  errorText: _pinError,
+                  cancelLabel: '返回',
+                  onCancel: Get.back,
+                  onPinCompleted: (pin) {
+                    if (ParentalControlService.instance.verifyPin(pin)) {
+                      if (!_enteredParentSession) {
+                        _enteredParentSession = true;
+                        ParentalControlService.instance.enterParentSettings();
+                      }
+                      setState(() {
+                        _unlocked = true;
+                        _pinError = null;
+                      });
+                    } else {
+                      HapticFeedback.heavyImpact();
+                      setState(() => _pinError = '密码错误，请重试');
+                      _pinPadKey.currentState?.clear();
+                    }
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return SimpleScaffold(
       appBar: AppBar(
         title: _isPortrait ? const Text('设置') : Text(_type.title),
@@ -130,6 +192,9 @@ class _SettingPageState extends State<SettingPage> {
                   Expanded(
                     flex: 6,
                     child: switch (_type) {
+                      .parentalControl => const ParentalControlPage(
+                        showAppBar: false,
+                      ),
                       .dynamicsSetting => const DynamicsSetting(showAppBar: false),
                       .replySetting => const ReplySetting(showAppBar: false),
                       .privacySetting ||
@@ -156,6 +221,9 @@ class _SettingPageState extends State<SettingPage> {
 
   @override
   void dispose() {
+    if (_enteredParentSession) {
+      ParentalControlService.instance.leaveParentSettings();
+    }
     _noAccount.close();
     super.dispose();
   }
@@ -164,6 +232,7 @@ class _SettingPageState extends State<SettingPage> {
     if (_isPortrait) {
       Get.to(
         () => switch (type) {
+          .parentalControl => const ParentalControlPage(),
           .dynamicsSetting => const DynamicsSetting(),
           .replySetting => const ReplySetting(),
           .privacySetting ||

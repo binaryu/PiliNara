@@ -53,6 +53,7 @@ import 'package:PiliPlus/pages/video/widgets/keyboard_scrollable.dart';
 import 'package:PiliPlus/pages/video/view_point/view.dart';
 import 'package:PiliPlus/pages/video/widgets/header_control.dart';
 import 'package:PiliPlus/pages/video/widgets/intro_layout.dart';
+import 'package:PiliPlus/services/parental_control_service.dart';
 import 'package:PiliPlus/pages/video/widgets/pane_resizer.dart';
 import 'package:PiliPlus/pages/video/widgets/player_focus.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
@@ -429,6 +430,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       hideSystemBar();
     }
 
+    if (!restoringFromPip) {
+      videoDetailController.plPlayerController.markVideoPageEntered();
+    }
+
     if (videoDetailController.showReply) {
       // 尝试从 PiP 恢复 ReplyController
       // 注意：_savedReplyControllerFromPip 在 stopPip 之前已提前取出
@@ -745,7 +750,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       bool exitFlag = true;
 
       /// 顺序播放 列表循环
-      if (shutdownTimerService.isWaiting) {
+      if (ParentalControlService.instance.handleVideoCompleted()) {
+        exitFlag = true;
+      } else if (shutdownTimerService.isWaiting) {
         shutdownTimerService.handleWaiting();
       } else {
         switch (plPlayerController!.playRepeat) {
@@ -1418,30 +1425,31 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 ),
               ),
               Center(child: playBtn),
-              Align(
-                alignment: .centerRight,
-                child: videoDetailController.playedTime == null
-                    ? _moreBtn(colorScheme.onSurface)
-                    : SizedBox(
-                        width: 42,
-                        height: 34,
-                        child: IconButton(
-                          tooltip: "更多设置",
-                          style: const ButtonStyle(
-                            padding: WidgetStatePropertyAll(EdgeInsets.zero),
-                          ),
-                          onPressed: () =>
-                              (videoDetailController.headerCtrKey.currentState
-                                      as HeaderControlState?)
-                                  ?.showSettingSheet(),
-                          icon: Icon(
-                            Icons.more_vert_outlined,
-                            size: 19,
-                            color: colorScheme.onSurface,
+              if (!ParentalControlService.instance.shouldHidePlayerMore)
+                Align(
+                  alignment: .centerRight,
+                  child: videoDetailController.playedTime == null
+                      ? _moreBtn(colorScheme.onSurface)
+                      : SizedBox(
+                          width: 42,
+                          height: 34,
+                          child: IconButton(
+                            tooltip: "更多设置",
+                            style: const ButtonStyle(
+                              padding: WidgetStatePropertyAll(EdgeInsets.zero),
+                            ),
+                            onPressed: () =>
+                                (videoDetailController.headerCtrKey.currentState
+                                        as HeaderControlState?)
+                                    ?.showSettingSheet(),
+                            icon: Icon(
+                              Icons.more_vert_outlined,
+                              size: 19,
+                              color: colorScheme.onSurface,
+                            ),
                           ),
                         ),
-                      ),
-              ),
+                ),
             ],
           ),
         ),
@@ -2033,15 +2041,19 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 danmuWidget: isPipMode && pipNoDanmaku
                     ? null
                     : Obx(
-                        () => PlDanmaku(
-                          key: ValueKey(videoDetailController.cid.value),
-                          isPipMode: isPipMode,
-                          cid: videoDetailController.cid.value,
-                          playerController: plPlayerController!,
-                          isFullScreen: plPlayerController!.isFullScreen.value,
-                          isFileSource: videoDetailController.isFileSource,
-                          size: Size(width, height),
-                        ),
+                        () => !plPlayerController!.enableShowDanmaku.value
+                            ? const SizedBox.shrink()
+                            : PlDanmaku(
+                                key: ValueKey(videoDetailController.cid.value),
+                                isPipMode: isPipMode,
+                                cid: videoDetailController.cid.value,
+                                playerController: plPlayerController!,
+                                isFullScreen:
+                                    plPlayerController!.isFullScreen.value,
+                                isFileSource:
+                                    videoDetailController.isFileSource,
+                                size: Size(width, height),
+                              ),
                       ),
                 showEpisodes: showEpisodes,
                 showViewPoints: showViewPoints,
@@ -2232,81 +2244,80 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       );
     }
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: theme.dividerColor.withValues(alpha: 0.1),
+    return Obx(() {
+      final ctr = videoDetailController.plPlayerController;
+      final enableShowDanmaku = ctr.enableShowDanmaku.value;
+      if (!enableShowDanmaku && tabs.length <= 1) {
+        return const SizedBox.shrink();
+      }
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: theme.dividerColor.withValues(alpha: 0.1),
+            ),
           ),
         ),
-      ),
-      child: SizedBox(
-        height: 45,
-        child: Row(
-          children: [
-            if (tabs.isEmpty)
-              const Spacer()
-            else
-              Expanded(
-                child: Align(
-                  alignment: .centerLeft,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: 96.0 * tabs.length),
-                    child: tabBar(),
+        child: SizedBox(
+          height: 45,
+          child: Row(
+            children: [
+              if (tabs.isEmpty)
+                const Spacer()
+              else
+                Expanded(
+                  child: Align(
+                    alignment: .centerLeft,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: 96.0 * tabs.length),
+                      child: tabBar(),
+                    ),
                   ),
                 ),
-              ),
-            SizedBox(
-              height: 32,
-              child: TextButton(
-                style: const ButtonStyle(
-                  padding: WidgetStatePropertyAll(.zero),
-                ),
-                onPressed: videoDetailController.showShootDanmakuSheet,
-                child: Text(
-                  '发弹幕',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: colorScheme.onSurfaceVariant,
+              if (enableShowDanmaku) ...[
+                SizedBox(
+                  height: 32,
+                  child: TextButton(
+                    style: const ButtonStyle(
+                      padding: WidgetStatePropertyAll(.zero),
+                    ),
+                    onPressed: videoDetailController.showShootDanmakuSheet,
+                    child: Text(
+                      '发弹幕',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            SizedBox.square(
-              dimension: 38,
-              child: Obx(
-                () {
-                  final ctr = videoDetailController.plPlayerController;
-                  final enableShowDanmaku = ctr.enableShowDanmaku.value;
-                  return IconButton(
+                SizedBox.square(
+                  dimension: 38,
+                  child: IconButton(
                     onPressed: () {
-                      final newVal = !enableShowDanmaku;
-                      ctr.enableShowDanmaku.value = newVal;
+                      ctr.enableShowDanmaku.value = false;
+                      ctr.danmakuController?.clear();
                       if (!ctr.tempPlayerConf) {
                         GStorage.setting.put(
                           SettingBoxKey.enableShowDanmaku,
-                          newVal,
+                          false,
                         );
                       }
                     },
                     icon: Icon(
                       size: 22,
-                      enableShowDanmaku
-                          ? CustomIcons.dm_on
-                          : CustomIcons.dm_off,
-                      color: enableShowDanmaku
-                          ? colorScheme.secondary
-                          : colorScheme.outline,
+                      CustomIcons.dm_on,
+                      color: colorScheme.secondary,
                     ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(width: 14),
-          ],
+                  ),
+                ),
+                const SizedBox(width: 14),
+              ],
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 
   Widget videoPlayer({required double width, required double height}) {
@@ -3103,15 +3114,17 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         danmuWidget: pipNoDanmaku
             ? null
             : Obx(
-                () => PlDanmaku(
-                  key: ValueKey(videoDetailController.cid.value),
-                  isPipMode: true,
-                  cid: videoDetailController.cid.value,
-                  playerController: plPlayerController!,
-                  isFullScreen: false,
-                  isFileSource: videoDetailController.isFileSource,
-                  size: Size(w, h),
-                ),
+                () => !plPlayerController!.enableShowDanmaku.value
+                    ? const SizedBox.shrink()
+                    : PlDanmaku(
+                        key: ValueKey(videoDetailController.cid.value),
+                        isPipMode: true,
+                        cid: videoDetailController.cid.value,
+                        playerController: plPlayerController!,
+                        isFullScreen: false,
+                        isFileSource: videoDetailController.isFileSource,
+                        size: Size(w, h),
+                      ),
               ),
       ),
       onClose: () {

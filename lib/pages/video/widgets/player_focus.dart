@@ -66,6 +66,7 @@ class PlayerFocus extends StatelessWidget {
   bool get hasPlayer => plPlayerController.videoPlayerController != null;
 
   void _setVolume({required bool isIncrease}) {
+    if (plPlayerController.isForceVolumeActive) return;
     final volume = isIncrease
         ? math.min(
             plPlayerController.maxVolume,
@@ -213,6 +214,10 @@ class PlayerFocus extends StatelessWidget {
           return true;
 
         case LogicalKeyboardKey.keyD:
+          if (!plPlayerController.isLive &&
+              !plPlayerController.enableShowDanmaku.value) {
+            return true;
+          }
           final newVal = !plPlayerController.enableShowDanmakuAdaptive.value;
           plPlayerController.enableShowDanmakuAdaptive.value = newVal;
           if (!plPlayerController.tempPlayerConf) {
@@ -235,6 +240,9 @@ class PlayerFocus extends StatelessWidget {
           return true;
 
         case LogicalKeyboardKey.keyM:
+          if (plPlayerController.isForceVolumeActive) {
+            return true;
+          }
           if (hasPlayer) {
             final isMuted = !plPlayerController.isMuted;
             plPlayerController.setVolumeCapped(
@@ -264,7 +272,10 @@ class PlayerFocus extends StatelessWidget {
           if (onSkipSegment?.call() ?? false) {
             return true;
           }
-          onSendDanmaku();
+          if (plPlayerController.isLive ||
+              plPlayerController.enableShowDanmaku.value) {
+            onSendDanmaku();
+          }
           return true;
       }
 

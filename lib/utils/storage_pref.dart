@@ -675,6 +675,9 @@ abstract final class Pref {
   static bool get showRelatedVideo =>
       _setting.get(SettingBoxKey.showRelatedVideo, defaultValue: true);
 
+  static bool get showVideoActionBar =>
+      _setting.get(SettingBoxKey.showVideoActionBar, defaultValue: true);
+
   static bool get showVideoReply =>
       _setting.get(SettingBoxKey.showVideoReply, defaultValue: true);
 
@@ -1797,6 +1800,22 @@ abstract final class Pref {
   static double get playerVolume => // mobile
       _setting.get(SettingBoxKey.playerVolume, defaultValue: 100.0);
 
+  static bool get enableDefaultVolume =>
+      _setting.get(SettingBoxKey.enableDefaultVolume, defaultValue: false);
+
+  static double get defaultVolume =>
+      (_setting.get(SettingBoxKey.defaultVolume, defaultValue: 0.3) as num)
+          .toDouble()
+          .clamp(0.0, 1.0);
+
+  static bool get enableForceVolume =>
+      _setting.get(SettingBoxKey.enableForceVolume, defaultValue: false);
+
+  static double get forceVolume =>
+      (_setting.get(SettingBoxKey.forceVolume, defaultValue: 0.3) as num)
+          .toDouble()
+          .clamp(0.0, 1.0);
+
   static double get maxVolume => // desktop
       _setting.get(SettingBoxKey.maxVolume, defaultValue: 2.0);
 
@@ -1905,4 +1924,103 @@ abstract final class Pref {
 
   static bool get autoWearMedal =>
       _setting.get(SettingBoxKey.autoWearMedal, defaultValue: false);
+
+  static bool get parentalControlEnabled =>
+      _setting.get(SettingBoxKey.parentalControlEnabled, defaultValue: false);
+
+  static String get parentalPinHash =>
+      _setting.get(SettingBoxKey.parentalPinHash, defaultValue: '');
+
+  static bool get parentalDailyLimitEnabled => _setting.get(
+    SettingBoxKey.parentalDailyLimitEnabled,
+    defaultValue: true,
+  );
+
+  static int get parentalDailyLimitMinutes =>
+      (_setting.get(SettingBoxKey.parentalDailyLimitMinutes, defaultValue: 45)
+              as num)
+          .toInt()
+          .clamp(5, 360);
+
+  static bool get parentalSingleLimitEnabled => _setting.get(
+    SettingBoxKey.parentalSingleLimitEnabled,
+    defaultValue: true,
+  );
+
+  static int get parentalSingleLimitMinutes =>
+      (_setting.get(SettingBoxKey.parentalSingleLimitMinutes, defaultValue: 15)
+              as num)
+          .toInt()
+          .clamp(5, 120);
+
+  static int get parentalRestMinutes =>
+      (_setting.get(SettingBoxKey.parentalRestMinutes, defaultValue: 5) as num)
+          .toInt()
+          .clamp(1, 60);
+
+  static bool get parentalCurfewEnabled =>
+      _setting.get(SettingBoxKey.parentalCurfewEnabled, defaultValue: true);
+
+  static int get parentalCurfewStartMinutes =>
+      (_setting.get(
+                SettingBoxKey.parentalCurfewStartMinutes,
+                defaultValue: 21 * 60,
+              )
+              as num)
+          .toInt()
+          .clamp(0, 1439);
+
+  static int get parentalCurfewEndMinutes =>
+      (_setting.get(
+                SettingBoxKey.parentalCurfewEndMinutes,
+                defaultValue: 7 * 60,
+              )
+              as num)
+          .toInt()
+          .clamp(0, 1439);
+
+  static bool get parentalFinishCurrentVideo => _setting.get(
+    SettingBoxKey.parentalFinishCurrentVideo,
+    defaultValue: true,
+  );
+
+  static bool get parentalLockSettings =>
+      _setting.get(SettingBoxKey.parentalLockSettings, defaultValue: true);
+
+  static bool get parentalLockPlayerMore =>
+      _setting.get(SettingBoxKey.parentalLockPlayerMore, defaultValue: true);
+
+  static bool get parentalDisableAutoPlayRelated => _setting.get(
+    SettingBoxKey.parentalDisableAutoPlayRelated,
+    defaultValue: true,
+  );
+
+  static bool get parentalLockNormalSpeed =>
+      _setting.get(SettingBoxKey.parentalLockNormalSpeed, defaultValue: true);
+
+  static bool get parentalHideSearch =>
+      _setting.get(SettingBoxKey.parentalHideSearch, defaultValue: false);
+
+  static bool get parentalHideSearchTrending => _setting.get(
+    SettingBoxKey.parentalHideSearchTrending,
+    defaultValue: true,
+  );
+
+  static bool get parentalHideNonKidTabs =>
+      _setting.get(SettingBoxKey.parentalHideNonKidTabs, defaultValue: true);
+
+  static bool get parentalCuratedMode =>
+      _setting.get(SettingBoxKey.parentalCuratedMode, defaultValue: false);
+
+  static String get parentalCuratedChannels =>
+      _setting.get(SettingBoxKey.parentalCuratedChannels, defaultValue: '[]');
+
+  static bool get parentalCuratedLargeCard =>
+      _setting.get(SettingBoxKey.parentalCuratedLargeCard, defaultValue: true);
+
+  static bool get parentalCuratedLockNav =>
+      _setting.get(SettingBoxKey.parentalCuratedLockNav, defaultValue: true);
+
+  static String get parentalBlockedBvids =>
+      _setting.get(SettingBoxKey.parentalBlockedBvids, defaultValue: '{}');
 }

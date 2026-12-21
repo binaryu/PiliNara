@@ -7,6 +7,7 @@ import 'package:PiliPlus/pages/setting/parental_control/pin_dialog.dart';
 import 'package:PiliPlus/pages/setting/reply_setting.dart';
 import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
 import 'package:PiliPlus/services/parental_control_service.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -656,12 +657,21 @@ class _ParentalControlPageState extends State<ParentalControlPage> {
             if (mounted) setState(() {});
           },
         ),
+        const SetSwitchItem(
+          title: '单视频页模式',
+          subtitle: '打开新视频时替换上一个视频页，不保留返回历史并释放旧页内存',
+          leading: Icon(Icons.layers_clear_outlined),
+          setKey: SettingBoxKey.singleVideoPage,
+          defaultVal: true,
+        ),
         ListTile(
           leading: const Icon(Icons.tune_outlined),
-          title: const Text('播放与音量限制'),
+          title: Text(PlatformUtils.isMobile ? '播放与音量限制' : '播放设置'),
           subtitle: Text(
-            '下方操作栏：${Pref.showVideoActionBar ? '显示' : '已隐藏'}'
-            '｜强制音量：${Pref.enableForceVolume ? '${(Pref.forceVolume * 100).round()}%' : '未开'}',
+            PlatformUtils.isMobile
+                ? '下方操作栏：${Pref.showVideoActionBar ? '显示' : '已隐藏'}'
+                      '｜强制音量：${Pref.enableForceVolume ? '${(Pref.forceVolume * 100).round()}%' : '未开'}'
+                : '下方操作栏：${Pref.showVideoActionBar ? '显示' : '已隐藏'}',
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () async {

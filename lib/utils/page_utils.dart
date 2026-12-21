@@ -551,7 +551,13 @@ abstract final class PageUtils {
       secondRpIdKey: ?secondRpId,
       ...?extraArguments,
     };
-    return PageUtils.toDupNamed('/videoV', arguments: arguments, off: off);
+    final effectiveOff =
+        off || (Pref.singleVideoPage && Get.currentRoute == '/videoV');
+    return PageUtils.toDupNamed(
+      '/videoV',
+      arguments: arguments,
+      off: effectiveOff,
+    );
   }
 
   static final _pgcRegex = RegExp(r'(ep|ss)(\d+)');

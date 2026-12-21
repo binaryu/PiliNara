@@ -54,6 +54,14 @@ class RouteStackObserver extends NavigatorObserver {
     }
     return result;
   }
+  /// 返回当前栈中除 [exclude] 以外所有满足 [test] 的路由
+  List<Route<dynamic>> routesMatching(
+    bool Function(Route<dynamic> route) test, {
+    Route<dynamic>? exclude,
+  }) => [
+    for (final route in _stack)
+      if (!identical(route, exclude) && test(route)) route,
+  ];
 }
 
 final routeStackObserver = RouteStackObserver();

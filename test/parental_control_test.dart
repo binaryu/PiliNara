@@ -1,5 +1,7 @@
 import 'package:PiliPlus/models/common/kid_curated_channel.dart';
 import 'package:PiliPlus/services/parental_control_service.dart';
+import 'package:PiliPlus/services/route_stack_observer.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -99,6 +101,54 @@ void main() {
       expect(
         ParentalControlService.decodeBlockedBvids('{"BV1xx":"测试视频"}'),
         {'BV1xx': '测试视频'},
+      );
+    });
+  });
+
+  group('RouteStackObserver single-video-page helpers', () {
+    Route<void> makeRoute(String name) => PageRouteBuilder<void>(
+      settings: RouteSettings(name: name),
+      pageBuilder: (_, _, _) => const SizedBox.shrink(),
+    );
+
+    test('routesMatching returns older matching routes excluding current', () {
+      final observer = RouteStackObserver();
+      final home = makeRoute('/');
+      final video1 = makeRoute('/videoV');
+      final member = makeRoute('/member');
+      final video2 = makeRoute('/videoV');
+
+      observer
+        ..didPush(home, null)
+        ..didPush(video1, home)
+        ..didPush(member, video1)
+        ..didPush(video2, member);
+
+      expect(
+        observer.routesMatching(
+          (r) => r.settings.name == '/videoV',
+          exclude: video2,
+        ),
+        [video1],
+      );
+
+      observer.didRemove(video1, home);
+      expect(
+        observer.routesMatching(
+          (r) => r.settings.name == '/videoV',
+          exclude: video2,
+        ),
+        isEmpty,
+      );
+
+      final video3 = makeRoute('/videoV');
+      observer.didReplace(newRoute: video3, oldRoute: video2);
+      expect(
+        observer.routesMatching(
+          (r) => r.settings.name == '/videoV',
+          exclude: video3,
+        ),
+        isEmpty,
       );
     });
   });

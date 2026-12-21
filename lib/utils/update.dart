@@ -30,9 +30,15 @@ abstract final class Update {
           extra: {'account': const NoAccount()},
         ),
       );
-      if (res.data is Map || res.data.isEmpty) {
+      if (res.data is! List) {
         if (!isAuto) {
           SmartDialog.showToast('检查更新失败，GitHub接口未返回数据，请检查网络');
+        }
+        return;
+      }
+      if (res.data.isEmpty) {
+        if (!isAuto) {
+          SmartDialog.showToast('已是最新版本');
         }
         return;
       }

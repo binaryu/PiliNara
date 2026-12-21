@@ -46,6 +46,7 @@ import 'package:PiliPlus/pages/video/introduction/ugc/widgets/season.dart'
     as ugc;
 import 'package:PiliPlus/pages/video/member/controller.dart';
 import 'package:PiliPlus/pages/video/member/view.dart';
+import 'package:PiliPlus/pages/video/related/controller.dart';
 import 'package:PiliPlus/pages/video/related/view.dart';
 import 'package:PiliPlus/pages/video/reply/controller.dart';
 import 'package:PiliPlus/pages/video/reply/view.dart';
@@ -66,6 +67,7 @@ import 'package:PiliPlus/services/live_pip_overlay_service.dart';
 import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/services/pip_overlay_service.dart';
 import 'package:PiliPlus/services/pip_transition_coordinator.dart';
+import 'package:PiliPlus/services/route_stack_observer.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart'
     show shutdownTimerService;
@@ -314,6 +316,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     // heroTag 是这组 GetX controller 的作用域标识。复用已有 controller
     // 时必须沿用其原 tag；这里只在页面初始化时决定一次，之后保持不变。
     heroTag = restoredController?.heroTag ?? Get.arguments['heroTag'];
+    VideoStackManager.activeHeroTag = heroTag;
     if (restoredController != null && Get.arguments is Map) {
       // 附属 controller 的 onInit 仍从 Get.arguments 读取 heroTag，需在创建
       // 它们之前同步为同一作用域，避免主/附属 controller 的 tag 分裂。
@@ -432,6 +435,29 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
     if (!restoringFromPip) {
       videoDetailController.plPlayerController.markVideoPageEntered();
+      if (Pref.singleVideoPage) {
+        final player = videoDetailController.plPlayerController;
+        if (player.playerStatus.isPlaying &&
+            !player.isCurrentVideoSource(
+              bvid: videoDetailController.bvid,
+              cid: videoDetailController.cid.value,
+            )) {
+          player.pause();
+        }
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final current = ModalRoute.of(context);
+          final navigator = Get.key.currentState;
+          if (current == null || navigator == null) return;
+          final staleVideoRoutes = routeStackObserver.routesMatching(
+            (r) => r.settings.name == '/videoV',
+            exclude: current,
+          );
+          for (final route in staleVideoRoutes) {
+            navigator.removeRoute(route);
+          }
+        });
+      }
     }
 
     if (videoDetailController.showReply) {
@@ -836,6 +862,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   @override
   void dispose() {
     VideoStackManager.decrement(); // 减少视频页面层级追踪
+    final superseded =
+        VideoStackManager.getCount() > 0 &&
+        VideoStackManager.activeHeroTag != heroTag;
+    if (VideoStackManager.activeHeroTag == heroTag) {
+      VideoStackManager.activeHeroTag = null;
+    }
     // 仍是 owner 才释放；被下层页面在 didPopNext 收回后这里不能再清
     if (identical(videoDetailController.pageOwner, this)) {
       videoDetailController.pageOwner = null;
@@ -873,7 +905,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       }
     }
 
-    if (!videoDetailController.removeSafeArea) {
+    if (!videoDetailController.removeSafeArea && !superseded) {
       showSystemBar();
     }
 
@@ -882,7 +914,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         videoDetailController.makeHeartBeat();
       } else {
         videoPlayerServiceHandler?.onVideoDetailDispose(heroTag);
-        if (plPlayerController != null) {
+        if (superseded) {
+          videoDetailController.makeHeartBeat();
+          PlPlayerController.updatePlayCount();
+        } else if (plPlayerController != null) {
           videoDetailController.makeHeartBeat();
           plPlayerController!.dispose();
         } else {
@@ -891,6 +926,19 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       }
     }
     removeObserverMobile(this);
+
+    if (videoDetailController.pageOwner == null &&
+        !isInAppPip &&
+        !_isEnteringPipMode &&
+        !videoDetailController.isEnteringPip) {
+      Get
+        ..delete<VideoDetailController>(tag: heroTag)
+        ..delete<UgcIntroController>(tag: heroTag)
+        ..delete<PgcIntroController>(tag: heroTag)
+        ..delete<LocalIntroController>(tag: heroTag)
+        ..delete<RelatedController>(tag: heroTag)
+        ..delete<VideoReplyController>(tag: heroTag);
+    }
 
     playerFocusNode.dispose();
     tabContentFocusNode.dispose();
@@ -971,6 +1019,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     // 视频页正在离开，本页随后的 setState 会重新挂 key 把 element 接回来。
     // 放在 isCloseAll 早返回之前：认领只是改一个字段，任何路径都不该跳过
     videoDetailController.pageOwner = this;
+    VideoStackManager.activeHeroTag = heroTag;
 
     if (videoDetailController.plPlayerController.isCloseAll) {
       return;

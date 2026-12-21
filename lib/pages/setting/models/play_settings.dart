@@ -220,6 +220,13 @@ List<SettingsModel> get playSettings => [
     defaultVal: true,
   ),
   const SwitchModel(
+    title: '单视频页模式',
+    subtitle: '打开新视频时替换上一个视频页，不保留返回历史并释放旧页内存',
+    leading: Icon(Icons.layers_clear_outlined),
+    setKey: SettingBoxKey.singleVideoPage,
+    defaultVal: true,
+  ),
+  const SwitchModel(
     title: '默认展开视频简介',
     leading: Icon(Icons.expand_more),
     setKey: SettingBoxKey.alwaysExpandIntroPanel,

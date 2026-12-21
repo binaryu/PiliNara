@@ -114,6 +114,7 @@ abstract final class SettingBoxKey {
       showViewPoints = 'showViewPoints',
       showViewPointsOverlay = 'showViewPointsOverlay',
       showRelatedVideo = 'showRelatedVideo',
+      singleVideoPage = 'singleVideoPage',
       showVideoActionBar = 'showVideoActionBar',
       showVideoReply = 'showVideoReply',
       showBangumiReply = 'showBangumiReply',

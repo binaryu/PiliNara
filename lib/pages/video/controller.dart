@@ -539,17 +539,19 @@ class VideoDetailController extends GetxController
     GStorage.setting.put(key, quality);
   }
 
+  Future<void> _handleNeedsPlayerInit() async {
+    if (!_ownsPlayback) return;
+    if (plPlayerController.isCurrentVideoSource(bvid: bvid, cid: cid.value)) {
+      playedTime = plPlayerController.videoPlayerController?.state.position;
+    }
+    await playerInit();
+  }
+
   @override
   void onInit() {
     super.onInit();
     args = Get.arguments;
-    plPlayerController.onNeedsPlayerInit = () async {
-      if (!_ownsPlayback) return;
-      if (plPlayerController.isCurrentVideoSource(bvid: bvid, cid: cid.value)) {
-        playedTime = plPlayerController.videoPlayerController?.state.position;
-      }
-      await playerInit();
-    };
+    plPlayerController.onNeedsPlayerInit = _handleNeedsPlayerInit;
 
     // 开启新视频时，如果存在前代播放器的应用内小窗，则按播放上下文决定是否重置旧状态
     // 避免不同视频/分P之间 SponsorBlock 片段状态污染，同时保留同上下文无缝恢复能力
@@ -1916,15 +1918,19 @@ class VideoDetailController extends GetxController
 
   @override
   void onClose() {
-    plPlayerController.onNeedsPlayerInit = null;
+    if (plPlayerController.onNeedsPlayerInit == _handleNeedsPlayerInit) {
+      plPlayerController.onNeedsPlayerInit = null;
+    }
     if (isEnteringPip) {
       // 正在进入小窗，保留资源
       return;
     }
     // 页面 pop 后 GetX 才延迟触发 onClose，此时播放器单例可能已被下层视频页
-    // 重新接管（didPopNext -> playerInit 恢复播放）；仅当单例仍持有本页内容时
-    // 才暂停，否则会与下层页面的恢复播放竞速
-    if (plPlayerController.isCurrentVideoSource(bvid: bvid, cid: cid.value)) {
+    // 或单视频页模式下的新视频页接管；仅当单例仍持有本页且本页仍是活跃页时
+    // 才暂停，避免打断新页或下层页面的播放
+    if (plPlayerController.isCurrentVideoSource(bvid: bvid, cid: cid.value) &&
+        (VideoStackManager.getCount() == 0 ||
+            VideoStackManager.activeHeroTag == heroTag)) {
       plPlayerController.pause();
     }
     cancelBlockListener();

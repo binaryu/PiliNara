@@ -675,6 +675,9 @@ abstract final class Pref {
   static bool get showRelatedVideo =>
       _setting.get(SettingBoxKey.showRelatedVideo, defaultValue: true);
 
+  static bool get singleVideoPage =>
+      _setting.get(SettingBoxKey.singleVideoPage, defaultValue: true);
+
   static bool get showVideoActionBar =>
       _setting.get(SettingBoxKey.showVideoActionBar, defaultValue: true);
 

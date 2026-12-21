@@ -21,6 +21,7 @@ import 'package:get/get.dart';
 
 class VideoStackManager {
   static int _videoPageCount = 0;
+  static String? activeHeroTag;
 
   static void increment() {
     _videoPageCount++;
